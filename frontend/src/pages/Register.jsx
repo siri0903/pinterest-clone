@@ -1,9 +1,13 @@
+
 import React, { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { signInWithPopup } from "firebase/auth";
+import {
+  createUserWithEmailAndPassword,
+  updateProfile,
+  signInWithPopup,
+} from "firebase/auth";
 
 import { auth, googleProvider } from "../firebase";
-
 import "./Register.css";
 
 function Register() {
@@ -12,242 +16,124 @@ function Register() {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-
   const [error, setError] = useState("");
-  const [googleLoading, setGoogleLoading] = useState(false);
+  const [loading, setLoading] = useState(false);
 
-  // --------------------------------
-  // NORMAL REGISTER
-  // --------------------------------
-  const handleRegister = (e) => {
+  async function handleRegister(e) {
     e.preventDefault();
-
     setError("");
-
-    if (!name || !email || !password) {
-      setError("Please fill in all fields.");
-      return;
-    }
 
     if (password.length < 6) {
       setError("Password must be at least 6 characters.");
       return;
     }
 
-    const user = {
-      name: name,
-      email: email,
-      password: password,
-    };
-
-    localStorage.setItem(
-      "pinterestUser",
-      JSON.stringify(user)
-    );
-
-    alert("Account created successfully!");
-
-    navigate("/login");
-  };
-
-  // --------------------------------
-  // GOOGLE LOGIN
-  // --------------------------------
-  const handleGoogle = async () => {
-    setError("");
-    setGoogleLoading(true);
+    setLoading(true);
 
     try {
-      const result = await signInWithPopup(
+      const result = await createUserWithEmailAndPassword(
         auth,
-        googleProvider
+        email.trim(),
+        password
       );
 
-      const user = result.user;
+      await updateProfile(result.user, {
+        displayName: name.trim(),
+      });
 
-      console.log("Google login successful!");
-      console.log("User:", user);
-
-      const googleUser = {
-        uid: user.uid,
-        name: user.displayName,
-        email: user.email,
-        photo: user.photoURL,
-      };
-
-      localStorage.setItem(
-        "pinterestGoogleUser",
-        JSON.stringify(googleUser)
-      );
-
-      alert(`Welcome ${user.displayName}!`);
-
-      navigate("/");
-
-    } catch (error) {
-
-      console.error(
-        "=============================="
-      );
-
-      console.error(
-        "GOOGLE LOGIN ERROR"
-      );
-
-      console.error(
-        "Error code:",
-        error.code
-      );
-
-      console.error(
-        "Error message:",
-        error.message
-      );
-
-      console.error(
-        "Full error:",
-        error
-      );
-
-      console.error(
-        "=============================="
-      );
-
-      // Show the exact Firebase error on screen
-      setError(
-        `${error.code}: ${error.message}`
-      );
-
+      navigate("/", { replace: true });
+    } catch (err) {
+      setError(err.message);
     } finally {
-      setGoogleLoading(false);
+      setLoading(false);
     }
-  };
+  }
+
+  async function handleGoogle() {
+    setError("");
+    setLoading(true);
+
+    try {
+      await signInWithPopup(auth, googleProvider);
+      navigate("/", { replace: true });
+    } catch (err) {
+      setError(`${err.code || "Error"}: ${err.message}`);
+    } finally {
+      setLoading(false);
+    }
+  }
 
   return (
     <div className="register-page">
-
       <div className="register-card">
+        <div className="pinterest-logo">Pinterest</div>
 
-        {/* LOGO */}
-        <div className="pinterest-logo">
-          Pinterest
-        </div>
-
-        <h1>
-          Create an account
-        </h1>
-
+        <h1>Create an account</h1>
         <p className="subtitle">
           Find new ideas and save what inspires you.
         </p>
 
-
-        {/* NORMAL REGISTER FORM */}
-
         <form onSubmit={handleRegister}>
-
-          <label>
-            Name
-          </label>
-
+          <label>Name</label>
           <input
             type="text"
             placeholder="Enter your name"
             value={name}
-            onChange={(e) =>
-              setName(e.target.value)
-            }
+            onChange={(e) => setName(e.target.value)}
+            required
           />
 
-
-          <label>
-            Email
-          </label>
-
+          <label>Email</label>
           <input
             type="email"
             placeholder="Enter your email"
             value={email}
-            onChange={(e) =>
-              setEmail(e.target.value)
-            }
+            onChange={(e) => setEmail(e.target.value)}
+            required
           />
 
-
-          <label>
-            Password
-          </label>
-
+          <label>Password</label>
           <input
             type="password"
-            placeholder="Create a password"
+            placeholder="Create a password (minimum 6 characters)"
             value={password}
-            onChange={(e) =>
-              setPassword(e.target.value)
-            }
+            onChange={(e) => setPassword(e.target.value)}
+            minLength={6}
+            required
           />
 
-
-          {/* ERROR MESSAGE */}
-
           {error && (
-            <p className="error-message">
-              {error}
-            </p>
+            <p className="error-message">{error}</p>
           )}
-
 
           <button
             type="submit"
             className="register-btn"
+            disabled={loading}
           >
-            Register
+            {loading ? "Please wait..." : "Register"}
           </button>
-
         </form>
-
-
-        {/* DIVIDER */}
 
         <div className="divider">
           <span>OR</span>
         </div>
 
-
-        {/* GOOGLE BUTTON */}
-
         <button
           type="button"
           className="google-btn"
           onClick={handleGoogle}
-          disabled={googleLoading}
+          disabled={loading}
         >
-
-          <span className="google-letter">
-            G
-          </span>
-
-          {googleLoading
-            ? "Connecting to Google..."
-            : "Continue with Google"}
-
+          <span className="google-letter">G</span>
+          {loading ? "Connecting..." : "Continue with Google"}
         </button>
 
-
-        {/* LOGIN LINK */}
-
         <p className="login-link">
-
           Already have an account?{" "}
-
-          <Link to="/login">
-            Log in
-          </Link>
-
+          <Link to="/login">Log in</Link>
         </p>
-
       </div>
-
     </div>
   );
 }
